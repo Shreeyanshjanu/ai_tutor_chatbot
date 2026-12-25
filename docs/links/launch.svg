@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="356" height="92" viewBox="0 0 178 46" role="img">
+  <title>Open Orbit</title>
+  <rect x=".5" y=".5" width="177" height="45" rx="13" fill="#84ecd3" stroke="#84ecd3"/>
+  <path transform="translate(17 12) scale(.9167)" d="M16.673 11.32l6.862-3.618c.233-.136.554.12.442.387L20.463 17.1zm-8.556-.229l3.473-5.187c.203-.328.578-.316.793-.028l7.886 11.75zm-3.375 7.25c-.28 0-.835-.284-.993-.716l-3.72-9.46c-.118-.331.139-.614.48-.464l19.474 10.306c-.149.147-.453.337-.72.334z" fill="#092a2a"/>
+  <text x="50" y="29" fill="#092a2a" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="600">Open Orbit</text>
+  <path d="M147 28l11-11m-10 0h10v10" stroke="#092a2a" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none"/>
+</svg>
