@@ -89,7 +89,7 @@ sequenceDiagram
 | Component | Local workstation | Hosted configuration |
 | --- | --- | --- |
 | [Interface](app.py) | Streamlit | [Community Cloud entry point](frontend/streamlit_app.py) |
-| [Service](api.py) | Loopback FastAPI | [Render Web Service](render.yaml) with bearer authentication |
+| [Service](api.py) | Loopback FastAPI | Render Web Service with bearer authentication |
 | [Storage](tutor/database.py) | SQLite and local uploads | Private `orbit` schema on Supabase PostgreSQL |
 | [Retrieval](tutor/rag_graph.py) | Qdrant vector similarity | PostgreSQL full-text ranking, exact course lookups and sequential pages |
 | [Quizzes](tutor/quiz_graph.py) | Generated from selected passages | Same quiz and scoring workflow |
@@ -127,11 +127,24 @@ Open [the local workspace](http://127.0.0.1:8501) or [the local API docs](http:/
 This is a **single private workspace**. Keep the Streamlit app private and restrict its viewers. The server token authenticates the frontend to the API, not individual students.
 
 1. **Supabase:** Create an isolated PostgreSQL project. Provision a role with usage and create privileges in the private `orbit` schema. Use the session pooler with TLS. Do not expose the schema through the public Data API.
-2. **Render:** Use [the blueprint](render.yaml) or install [the API dependencies](requirements-render.txt) and run `python -m uvicorn api:app --host 0.0.0.0 --port $PORT --no-access-log`. Set `DATABASE_URL`, `ORBIT_API_TOKEN` (at least 32 random characters), a provider key, and `EMBEDDING_PROVIDER=database`. Set the health check to `/health`.
+2. **Render:** Set `DATABASE_URL`, `ORBIT_API_TOKEN` (at least 32 random characters), a provider key, and `EMBEDDING_PROVIDER=database`. Use `/health` as the health check. The existing-image route below works without giving Render repository access. If Git access is available, the [Blueprint](render.yaml) is an alternative.
 3. **Streamlit:** Select `main` and `frontend/streamlit_app.py`. In the app's private secrets, set `ORBIT_API_URL` to the verified Render HTTPS origin and `ORBIT_API_TOKEN` to the same service token. Database credentials and provider keys belong only on Render.
 4. **Verify:** Check that `/health` returns 200, that unauthenticated `/workspace` returns 401, and that the private UI can open the library and follow a citation.
 
 Cloud uploads are parsed and removed from the worker after indexing. Extracted text, chat history, quiz results and topic progress persist in PostgreSQL. Provider requests can include prompts and related excerpts. Local data is not migrated automatically.
+
+<details>
+<summary><b>Release a backend update without connecting GitHub to Render</b></summary>
+
+This path uses the official `docker.io/library/python:3.13-slim` image. The private database contains a compressed archive of the committed API source, not the Git history or any local user data.
+
+1. Run the tests and commit the backend changes. Set `DATABASE_URL` securely in your local shell for a role with access to the `orbit` schema.
+2. Install `psycopg[binary]` and run `python deploy/release.py`. The [release helper](deploy/release.py) includes only `api.py`, `tutor/*.py` and `requirements-render.txt`. It verifies the bytes read back from PostgreSQL.
+3. Mount [orbit_boot.py](deploy/orbit_boot.py) on Render as a secret file named `orbit_boot.py`. Set the Docker command to the command printed by the release helper. Keep the release digest in Render, not in the database connection string.
+4. Deploy and check the health and authentication responses. The startup script verifies the pinned checksum before unpacking. A cold start includes dependency installation. A GitHub push alone does not change the running API.
+
+To roll back, select the previous verified release digest and redeploy. Do not use this to roll back database changes.
+</details>
 
 ## Tests
 
