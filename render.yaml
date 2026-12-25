@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: orbit-ai-tutor-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: python -m uvicorn api:app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: EMBEDDING_PROVIDER
+        value: database
+      - key: MAX_FILE_SIZE_MB
+        value: "10"
+      - key: DATABASE_URL
+        sync: false
+      - key: ORBIT_API_TOKEN
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false

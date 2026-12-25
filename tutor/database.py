@@ -64,7 +64,7 @@ def init_db(target_engine=None, session_factory=None) -> None:
     """Create tables, apply additive column migrations, and recover interrupted jobs."""
     eng = target_engine or engine
     factory = session_factory or SessionLocal
-    if eng.dialect.name == "postgresql":
+    if eng.dialect.name == "postgresql" and not inspect(eng).has_schema("orbit"):
         with eng.begin() as connection:
             connection.execute(text("CREATE SCHEMA IF NOT EXISTS orbit"))
     Base.metadata.create_all(bind=eng)

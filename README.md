@@ -1,12 +1,105 @@
-# Orbit | AI Tutor
+<p align="center">
+  <img src="docs/orbit.svg" width="82" alt="Orbit logo">
+</p>
 
-Study your own PDFs, DOCX files and text notes. Ask a question, follow a citation to the indexed page, or generate a practice quiz and track your results.
+<h1 align="center">Orbit · AI Tutor</h1>
 
-Orbit is a local, single-user Python application. Streamlit renders the workspace and FastAPI owns model calls, document indexing, chat history, grading and settings. There is no JavaScript build step, Docker requirement or separate database server.
+<p align="center">Ask a question about your notes, open the page behind the answer, and turn the same material into a quiz.</p>
 
-## Run on Windows
+<p align="center">
+  <a href="#screen-tour"><img alt="Screen tour" src="https://img.shields.io/badge/Screen_tour-16354a?style=for-the-badge&logo=streamlit&logoColor=84ecd3"></a>
+  <a href="#how-it-works"><img alt="Architecture" src="https://img.shields.io/badge/Architecture-16354a?style=for-the-badge&logo=mermaid&logoColor=84ecd3"></a>
+  <a href="#run-locally"><img alt="Run locally" src="https://img.shields.io/badge/Run_locally-16354a?style=for-the-badge&logo=python&logoColor=84ecd3"></a>
+  <a href="#cloud-setup"><img alt="Cloud setup" src="https://img.shields.io/badge/Cloud_setup-16354a?style=for-the-badge&logo=render&logoColor=84ecd3"></a>
+</p>
 
-Use Python 3.11 or newer. The project was tested with Python 3.13.1. From the repository root, run:
+[![Orbit workspace with a chat composer, shortcuts and recent study materials](docs/screens/home.png)](docs/screens/home.png)
+
+## Screen tour
+
+Select a screenshot to open the full-size image. The examples use a short biology note and simulated model replies, not a student's private records.
+
+| [Tutor chat](docs/screens/chat.png) | [Practice quiz](docs/screens/quiz.png) |
+| --- | --- |
+| [![A question about cellular respiration with a page citation](docs/screens/chat.png)](docs/screens/chat.png) | [![Question, selected answer and explanation](docs/screens/quiz.png)](docs/screens/quiz.png) |
+| Choose the material, ask a question, then open a source page. | Check each answer and review the explanation before moving on. |
+
+<details>
+<summary><b>Progress and mobile screenshots</b></summary>
+
+<p align="center">
+<a href="docs/screens/progress.png"><img src="docs/screens/progress.png" width="72%" alt="Quiz performance and topic confidence"></a>
+<a href="docs/screens/mobile.png"><img src="docs/screens/mobile.png" width="21%" alt="Phone layout"></a>
+</p>
+</details>
+
+### Pick a study mode
+
+| Mode | Try asking | Scope |
+| --- | --- | --- |
+| Normal | “Plan a 45-minute study session.” | Add sources explicitly for document questions. |
+| Teacher | “Explain ATP synthase with a worked example.” | Guided explanation and follow-up questions. |
+| Revision | “Turn this chapter into a one-page fact sheet.” | Concise review and recall cues. |
+| Exam | “Ask one application question and wait for my answer.” | Feedback that adapts to recent answers. |
+
+Teacher, Revision and Exam use all indexed materials if no documents are selected. Use **Documents** to add PDF, DOCX or TXT files. Image-only scans need OCR first.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Student"] --> U["Streamlit UI"]
+    U -->|"Server-side HTTP"| F["FastAPI"]
+    F --> G["Tutor and quiz workflows"]
+    G --> M["OpenRouter or Groq"]
+    F --> S[("Supabase PostgreSQL")]
+    S -->|"Ranked passages"| G
+    G -->|"Text and citations"| F
+    F -->|"NDJSON stream"| U
+    classDef mint fill:#173e44,stroke:#84ecd3,color:#ffffff
+    class U,F,S mint
+```
+
+<details>
+<summary><b>Follow one document question through the API</b></summary>
+
+```mermaid
+sequenceDiagram
+    actor Student
+    participant UI as Streamlit
+    participant API as FastAPI
+    participant DB as Study database
+    participant Model as Model provider
+    Student->>UI: Attach notes and ask a question
+    UI->>API: POST /documents
+    API->>DB: Save page-numbered passages
+    UI->>API: POST /chat with selected document IDs
+    API->>DB: Retrieve passages and recent context
+    DB-->>API: Text, file names and page numbers
+    API->>Model: Prompt with relevant excerpts
+    Model-->>API: Response tokens
+    API-->>UI: Stream text deltas
+    API->>DB: Save completed turn and citations
+    Student->>UI: Open a page citation
+    UI->>API: GET /documents/{id}/pages/{page}
+    API-->>UI: Indexed page text
+```
+</details>
+
+| Component | Local workstation | Hosted configuration |
+| --- | --- | --- |
+| [Interface](app.py) | Streamlit | [Community Cloud entry point](frontend/streamlit_app.py) |
+| [Service](api.py) | Loopback FastAPI | [Render Web Service](render.yaml) with bearer authentication |
+| [Storage](tutor/database.py) | SQLite and local uploads | Private `orbit` schema on Supabase PostgreSQL |
+| [Retrieval](tutor/rag_graph.py) | Qdrant vector similarity | PostgreSQL full-text ranking, exact course lookups and sequential pages |
+| [Quizzes](tutor/quiz_graph.py) | Generated from selected passages | Same quiz and scoring workflow |
+
+## Run locally
+
+Use Python 3.11 or newer. The local environment was tested with Python 3.13.1. Open a terminal at the repo root.
+
+<details open>
+<summary><b>Windows · PowerShell</b></summary>
 
 ```powershell
 python -m venv .venv
@@ -14,8 +107,10 @@ python -m venv .venv
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 .\.venv\Scripts\python.exe run.py
 ```
+</details>
 
-On macOS or Linux:
+<details>
+<summary><b>macOS or Linux</b></summary>
 
 ```sh
 python3 -m venv .venv
@@ -23,29 +118,25 @@ python3 -m venv .venv
 test -f .env || cp .env.example .env
 .venv/bin/python run.py
 ```
+</details>
 
-Open [Orbit](http://127.0.0.1:8501) and go to **Settings**. Enter an OpenRouter or Groq key and choose a model available to your account. Alternatively, set `OPENROUTER_API_KEY` or `GROQ_API_KEY` in your local `.env`. Auto mode prefers OpenRouter when both are present. A blank key field keeps its saved value.
+Open [the local workspace](http://127.0.0.1:8501) or [the local API docs](http://127.0.0.1:8000/docs). Add an OpenRouter or Groq key in **Settings** or your private `.env`. Auto mode prefers OpenRouter. The first local upload may download the embedding model. Press Ctrl+C to stop both services.
 
-On later starts, just run `python run.py` from the activated environment. Stop both processes with Ctrl+C. The launcher uses ports 8000 and 8501 and exits if either is busy.
+## Cloud setup
 
-## Study workflow
+This is a **single private workspace**. Keep the Streamlit app private and restrict its viewers. The server token authenticates the frontend to the API, not individual students.
 
-1. In **Documents**, upload a file with extractable text. The default local embedding model downloads on first use. Scanned images without a text layer need OCR first.
-2. Open **Tutor chat** from the document, or attach a file using the plus button in the composer. In Normal mode, choose files explicitly for grounded answers. Teacher, Revision and Exam use all indexed files if none are selected.
-3. Select a source under a reply to view its indexed page text. Pin or rename a conversation from its sidebar menu.
-4. Use **Quizzes** to practice with multiple-choice questions. **Progress** shows completed attempts, recent scores and tracked topic confidence without inventing missing scores.
+1. **Supabase:** Create an isolated PostgreSQL project. Provision a role with usage and create privileges in the private `orbit` schema. Use the session pooler with TLS. Do not expose the schema through the public Data API.
+2. **Render:** Use [the blueprint](render.yaml) or install [the API dependencies](requirements-render.txt) and run `python -m uvicorn api:app --host 0.0.0.0 --port $PORT --no-access-log`. Set `DATABASE_URL`, `ORBIT_API_TOKEN` (at least 32 random characters), a provider key, and `EMBEDDING_PROVIDER=database`. Set the health check to `/health`.
+3. **Streamlit:** Select `main` and `frontend/streamlit_app.py`. In the app's private secrets, set `ORBIT_API_URL` to the verified Render HTTPS origin and `ORBIT_API_TOKEN` to the same service token. Database credentials and provider keys belong only on Render.
+4. **Verify:** Check that `/health` returns 200, that unauthenticated `/workspace` returns 401, and that the private UI can open the library and follow a citation.
 
-## Architecture and data
+Cloud uploads are parsed and removed from the worker after indexing. Extracted text, chat history, quiz results and topic progress persist in PostgreSQL. Provider requests can include prompts and related excerpts. Local data is not migrated automatically.
 
-- `app.py` and `ui/`: Streamlit screens, navigation, Python-generated art and the HTTP client.
-- `api.py`: FastAPI routes. Browse the [interactive API docs](http://127.0.0.1:8000/docs) while running. `POST /chat` sends newline-delimited JSON text deltas followed by a session receipt or error.
-- `tutor/`: Python services for document parsing, LangChain and LangGraph workflows, retrieval, adaptive feedback and quiz grading. SQLite stores the workspace; Qdrant runs in embedded mode by default.
-- `tests/`: isolated API, retrieval, quiz and Streamlit navigation tests. Run `python -m pytest -q` with the virtual environment activated. Tests use model doubles, not a live provider.
+## Tests
 
-Keep both services bound to loopback. This is not a shared or authenticated web service. The model provider receives prompts and relevant excerpts when you ask questions or generate quizzes. Choosing OpenRouter embeddings also sends document chunks for embedding. Local embeddings do not make the chat model offline.
-
-Keep `.env`, `adaptive_tutor.db`, `uploads/` and `qdrant_data/` private. Back up these files together while the app is stopped. Existing workspaces can keep their local files in the project root. Run only one FastAPI worker against an embedded index. Restart after changing database or index paths.
+Run `python -m pytest -q` in the activated local environment. The [test suite](tests/) covers isolated databases, retrieval, chat streaming, citations, quiz grading, settings validation, protected routes and Streamlit navigation without using a live model.
 
 ## Project origin
 
-Adapted from [agentic_ai_pdf_rag](https://github.com/Shreeyanshjanu/agentic_ai_pdf_rag), based on [adaptive-ai-tutor](https://github.com/Harshit1676/adaptive-ai-tutor). This version separates Streamlit from the study services through FastAPI and replaces the platform-specific launch scripts with one Python entry point.
+Adapted from [agentic_ai_pdf_rag](https://github.com/Shreeyanshjanu/agentic_ai_pdf_rag), based on [adaptive-ai-tutor](https://github.com/Harshit1676/adaptive-ai-tutor). The Streamlit and FastAPI layers use separate dependencies for cloud deployment and a shared Python launcher locally.
