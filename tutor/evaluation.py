@@ -69,7 +69,7 @@ class EvaluationService:
             logger.info("Evaluator: correct=%s confidence=%.2f", is_correct, confidence)
             return {"is_correct": is_correct, "confidence": confidence}
         except Exception as err:
-            logger.warning("Structured evaluation failed (%s); defaulting neutral-true.", err)
+            logger.warning("Structured evaluation failed (%s); defaulting neutral-true.", type(err).__name__)
             return {"is_correct": True, "confidence": 0.5}
 
 

@@ -288,7 +288,7 @@ def _rewrite_query_node(state: TutorGraphState) -> dict[str, Any]:
         rewritten = (res.content if isinstance(res.content, str) else "").strip()
         return {"rewritten_query": rewritten or query}
     except Exception as err:
-        logger.warning("Query rewrite failed (%s); using raw query.", err)
+        logger.warning("Query rewrite failed (%s); using raw query.", type(err).__name__)
         return {"rewritten_query": query}
 
 
@@ -357,7 +357,7 @@ def _rerank_and_format_node(state: TutorGraphState) -> dict[str, Any]:
                     r["rerank_score"] = scores[i]
                 results = sorted(results, key=lambda x: x["rerank_score"], reverse=True)[:top_k]
             except Exception as err:
-                logger.warning("Reranking skipped (%s)", err)
+                logger.warning("Reranking skipped (%s)", type(err).__name__)
                 results = results[:top_k]
         else:
             results = results[:top_k]
