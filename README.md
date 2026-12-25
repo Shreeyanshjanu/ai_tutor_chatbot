@@ -7,6 +7,11 @@
 <p align="center">Ask a question about your notes, open the page behind the answer, and turn the same material into a quiz.</p>
 
 <p align="center">
+  <a href="https://orbit-ai-tutor-api.onrender.com/docs"><img src="https://img.shields.io/badge/Open_API_docs-08776b?style=for-the-badge&logo=fastapi&logoColor=white" alt="Open the live FastAPI documentation"></a>
+  <a href="https://orbit-ai-tutor-api.onrender.com/health"><img src="https://img.shields.io/badge/API_health-16354a?style=for-the-badge&logo=render&logoColor=84ecd3" alt="Check the live service"></a>
+</p>
+
+<p align="center">
   <a href="#screen-tour"><img alt="Screen tour" src="https://img.shields.io/badge/Screen_tour-16354a?style=for-the-badge&logo=streamlit&logoColor=84ecd3"></a>
   <a href="#how-it-works"><img alt="Architecture" src="https://img.shields.io/badge/Architecture-16354a?style=for-the-badge&logo=mermaid&logoColor=84ecd3"></a>
   <a href="#run-locally"><img alt="Run locally" src="https://img.shields.io/badge/Run_locally-16354a?style=for-the-badge&logo=python&logoColor=84ecd3"></a>
@@ -14,6 +19,8 @@
 </p>
 
 [![Orbit workspace with a chat composer, shortcuts and recent study materials](docs/screens/home.png)](docs/screens/home.png)
+
+**Live API:** [Interactive documentation](https://orbit-ai-tutor-api.onrender.com/docs) · [Health check](https://orbit-ai-tutor-api.onrender.com/health). The API can take a few minutes to wake up. The health check is public; study documents and conversations require authentication.
 
 ## Screen tour
 
