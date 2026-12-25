@@ -1,0 +1,26 @@
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+*.log
+.streamlit/secrets.toml
+
+# Local databases, vector stores & uploads
+*.db
+*.db-*
+*.sqlite*
+uploads/
+qdrant_data/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# OS / Editor
+.DS_Store
+Thumbs.db
