@@ -7,6 +7,7 @@
 <p align="center">Ask a question about your notes, open the page behind the answer, and turn the same material into a quiz.</p>
 
 <p align="center">
+  <a href="https://orbit-ai-tutor-shreeyansh.streamlit.app/"><img src="https://img.shields.io/badge/Launch_Orbit-137765?style=for-the-badge&logo=streamlit&logoColor=white" alt="Open the private Streamlit app"></a>
   <a href="https://orbit-ai-tutor-api.onrender.com/docs"><img src="https://img.shields.io/badge/Open_API_docs-08776b?style=for-the-badge&logo=fastapi&logoColor=white" alt="Open the live FastAPI documentation"></a>
   <a href="https://orbit-ai-tutor-api.onrender.com/health"><img src="https://img.shields.io/badge/API_health-16354a?style=for-the-badge&logo=render&logoColor=84ecd3" alt="Check the live service"></a>
 </p>
@@ -20,7 +21,15 @@
 
 [![Orbit workspace with a chat composer, shortcuts and recent study materials](docs/screens/home.png)](docs/screens/home.png)
 
-**Live API:** [Interactive documentation](https://orbit-ai-tutor-api.onrender.com/docs) · [Health check](https://orbit-ai-tutor-api.onrender.com/health). The API can take a few minutes to wake up. The health check is public; study documents and conversations require authentication.
+## Live workspace
+
+| Destination | Access |
+| --- | --- |
+| [Open Orbit on Streamlit](https://orbit-ai-tutor-shreeyansh.streamlit.app/) | Private. Sign in with an account invited to the app. |
+| [Explore the FastAPI routes](https://orbit-ai-tutor-api.onrender.com/docs) | Public reference. Study data and actions require authentication. |
+| [Check API health](https://orbit-ai-tutor-api.onrender.com/health) | Public. A ready service returns `{"status":"ok"}`. |
+
+The API can take a few minutes to wake up. If the app is still connecting, wait for the health check to pass and select **Retry**. A signed-out visitor may see a “not found” page until they sign in.
 
 ## Screen tour
 
