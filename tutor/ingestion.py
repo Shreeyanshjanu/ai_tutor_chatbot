@@ -12,13 +12,11 @@ from typing import Any
 
 from langchain_core.documents import Document as LCDocument
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from qdrant_client.models import FieldCondition, Filter, FilterSelector, MatchValue
 from sqlalchemy.orm import Session
 
 from tutor.config import get_settings
 from tutor.embeddings import get_embedding_service
 from tutor.models import Document, DocumentChunk, DocumentStatus
-from tutor.vector_store import build_langchain_qdrant, collection_for_provider, ensure_collection, vector_store
 
 logger = logging.getLogger(__name__)
 _pdf_lock = Lock()
@@ -123,6 +121,10 @@ def chunk_pages(pages: list[dict[str, Any]], chunk_size: int, chunk_overlap: int
 
 def delete_document_vectors(document_id: str, provider: str) -> None:
     """Remove all vectors belonging to a document from its Qdrant collection."""
+    if provider == "database":
+        return
+    from qdrant_client.models import FieldCondition, Filter, FilterSelector, MatchValue
+    from tutor.vector_store import collection_for_provider, vector_store
     collection = collection_for_provider(provider)
     with vector_store() as client:
         if client.collection_exists(collection):
@@ -185,6 +187,19 @@ def save_and_index_document(db: Session, user_id: str, filename: str, file_bytes
         if not chunks:
             raise DocumentIngestionError("This file contains no extractable text.")
 
+        if provider == "database":
+            db.add_all([
+                DocumentChunk(id=str(uuid.uuid4()), document_id=document_id, content=content.replace("\x00", ""),
+                              page_number=page, chunk_index=idx, token_count=max(1, len(content) // 4))
+                for idx, (page, content) in enumerate(chunks)
+            ])
+            doc.page_count = len(pages)
+            doc.status = DocumentStatus.READY
+            db.commit()
+            db.refresh(doc)
+            return doc
+
+        from tutor.vector_store import build_langchain_qdrant, collection_for_provider, ensure_collection, vector_store
         embedder = get_embedding_service()
         sample_dim = len(embedder.embed_query(chunks[0][1][:200], provider))
         collection = collection_for_provider(provider)
@@ -245,6 +260,9 @@ def save_and_index_document(db: Session, user_id: str, filename: str, file_bytes
             persisted.status = DocumentStatus.FAILED
             db.commit()
         raise
+    finally:
+        if provider == "database":
+            dest_path.unlink(missing_ok=True)
 
 
 def format_relative_time(dt: datetime | None) -> str:

@@ -38,8 +38,9 @@ def render_documents(workspace):
         did = doc["id"]
         with st.container(key=f"pane_doc_{did}"):
             st.text(doc["name"])
+            search = "Full-text search" if doc["embedding_provider"] == "database" else doc["embedding_provider"] + " embeddings"
             st.caption(f"{doc['status'].title()} · {doc['pages']} pages · {doc['size']} · "
-                       f"{doc['date_added']} · {doc['embedding_provider']} embeddings")
+                       f"{doc['date_added']} · {search}")
             with st.container(horizontal=True):
                 if doc["status"] == "ready":
                     if st.button("Chat", key="ask_" + did, icon=icon("chat")):

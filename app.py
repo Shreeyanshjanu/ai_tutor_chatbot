@@ -74,14 +74,15 @@ def main():
     styles()
     page = st.session_state.get("current_page", "Dashboard")
     try:
-        workspace = request("/workspace")
+        with st.spinner("Opening your study space…"):
+            workspace = request("/workspace")
         sidebar(page, workspace["sessions"])
         if notice := st.session_state.pop("notice", None):
             st.toast(notice, icon=icon("check_circle"))
         PAGES[page][2](workspace)
     except (ApiError, httpx.HTTPError) as exc:
         st.error(str(exc) if isinstance(exc, ApiError) else
-                 "Can't reach FastAPI. Run python run.py from the project folder, then retry.")
+                 "Can't reach the tutor service. If the server is waking up, try again shortly.")
         if st.button("Retry", icon=icon("refresh")):
             st.rerun()
 

@@ -1,6 +1,8 @@
 """HTTP transport for Streamlit. Saved keys and storage clients stay in FastAPI."""
 
 import json
+import os
+from urllib.parse import urlparse
 
 import httpx
 import streamlit as st
@@ -12,7 +14,15 @@ class ApiError(RuntimeError):
 
 @st.cache_resource
 def client():
-    return httpx.Client(base_url="http://127.0.0.1:8000", timeout=300, trust_env=False)
+    url = os.getenv("ORBIT_API_URL", "http://127.0.0.1:8000").rstrip("/")
+    token = os.getenv("ORBIT_API_TOKEN")
+    headers = {}
+    if url != "http://127.0.0.1:8000":
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or not parsed.hostname or not token:
+            raise ApiError("Configure the HTTPS API address and service token in Streamlit secrets.")
+        headers["Authorization"] = f"Bearer {token}"
+    return httpx.Client(base_url=url, headers=headers, timeout=300, trust_env=False)
 
 
 def check(response):

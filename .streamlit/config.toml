@@ -9,7 +9,6 @@ baseRadius = "0.9rem"
 
 [server]
 headless = true
-address = "127.0.0.1"
 maxUploadSize = 50
 fileWatcherType = "none"
 

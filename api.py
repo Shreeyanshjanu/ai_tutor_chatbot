@@ -1,8 +1,10 @@
-"""Single-user, loopback-only FastAPI boundary for the study workspace."""
+"""FastAPI boundary for a local workspace or a protected hosted workspace."""
 
 from contextlib import asynccontextmanager
 import json
 import logging
+import os
+import secrets
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, UploadFile
@@ -15,7 +17,9 @@ from tutor import analytics, ingestion, quiz_graph, sessions
 from tutor.config import get_settings, update_env_file
 from tutor.database import get_db, get_or_create_default_user, init_db
 from tutor.rag_graph import stream_tutor_response
-from tutor.vector_store import close_vector_store
+
+HOSTED = bool(os.getenv("RENDER") or os.getenv("ORBIT_API_TOKEN"))
+API_TOKEN = os.getenv("ORBIT_API_TOKEN", "")
 
 logger = logging.getLogger(__name__)
 Mode = Literal["NORMAL", "TEACHER", "REVISION", "EXAM"]
@@ -26,17 +30,37 @@ Key = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9._-]{0,512}$")]
 
 @asynccontextmanager
 async def lifespan(app):
+    if HOSTED and len(API_TOKEN) < 32:
+        raise RuntimeError("Set ORBIT_API_TOKEN in the service's secret environment.")
+    if os.getenv("RENDER") and not os.getenv("DATABASE_URL"):
+        raise RuntimeError("A persistent DATABASE_URL is required on Render.")
     init_db()
     with get_db() as db:
         app.state.user_id = get_or_create_default_user(db).id
     try:
         yield
     finally:
-        close_vector_store()
+        if get_settings().EMBEDDING_PROVIDER != "database":
+            from tutor.vector_store import close_vector_store
+            close_vector_store()
 
 
 app = FastAPI(title="AI Tutor", lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+hosts = ["127.0.0.1", "localhost", "testserver"]
+if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
+    hosts.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
+
+
+@app.middleware("http")
+async def protect_workspace(request, call_next):
+    if HOSTED and request.url.path not in {"/health", "/docs", "/openapi.json", "/redoc"}:
+        provided = request.headers.get("authorization", "").encode()
+        if not API_TOKEN or not secrets.compare_digest(provided, f"Bearer {API_TOKEN}".encode()):
+            return JSONResponse({"detail": "Authentication required."}, status_code=401)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.exception_handler(RequestValidationError)
@@ -104,7 +128,7 @@ def workspace():
         uid = app.state.user_id
         return {"sessions": sessions.list_chat_sessions(db, uid),
                 "documents": ingestion.list_user_documents(db, uid),
-                "provider": cfg.active_llm_provider(), "max_mb": cfg.MAX_FILE_SIZE_MB}
+                "provider": cfg.active_llm_provider(), "max_mb": cfg.MAX_FILE_SIZE_MB, "hosted": HOSTED}
 
 
 @app.get("/settings")
@@ -115,6 +139,8 @@ def settings():
 
 @app.put("/settings")
 def save_settings(body: SettingsUpdate):
+    if HOSTED:
+        raise HTTPException(403, "Change hosted settings in the Render dashboard.")
     if body.CHUNK_OVERLAP >= body.CHUNK_SIZE:
         raise HTTPException(422, "Overlap must be smaller than the chunk size.")
     updates = {k: str(v) for k, v in body.model_dump().items() if v != ""}

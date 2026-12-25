@@ -62,3 +62,33 @@ def test_failed_generation_is_not_saved(service, monkeypatch):
     assert "offline-only-sentinel" not in reply.text
     assert "error" in json.loads(reply.text.splitlines()[-1])
     assert not service.get("/workspace").json()["sessions"]
+
+
+def test_private_hosted_workspace(service, monkeypatch):
+    import api
+    import secrets
+
+    monkeypatch.setattr(api, "HOSTED", True)
+    monkeypatch.setattr(api, "API_TOKEN", secrets.token_urlsafe(32))
+    assert service.get("/health").status_code == 200
+    assert service.get("/workspace").status_code == 401
+    assert service.get("/settings", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    service.headers["Authorization"] = f"Bearer {api.API_TOKEN}"
+    assert service.get("/workspace").json()["hosted"] is True
+    cfg = service.get("/settings").json()
+    assert service.put("/settings", json=cfg).status_code == 403
+
+
+def test_database_search_and_cleanup(service, monkeypatch):
+    from pathlib import Path
+
+    cfg = config.get_settings()
+    monkeypatch.setattr(cfg, "EMBEDDING_PROVIDER", "database")
+    res = service.post("/documents", files={"file": ("unit.txt", b"Plants use chloroplasts to capture light.")})
+    assert res.status_code == 201
+    assert not list(Path(cfg.UPLOAD_DIR).glob("*.txt"))
+    did = res.json()["id"]
+    for question in ["Where are chloroplasts?", "Read this page by page"]:
+        text = service.post("/chat", json={"query": question, "selected_doc_ids": [did]}).text
+        assert json.loads(text.splitlines()[-1])["sources"][0]["docId"] == did
+    assert service.delete(f"/documents/{did}").is_success

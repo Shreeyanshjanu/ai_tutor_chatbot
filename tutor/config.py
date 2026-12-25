@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     GROQ_MODEL: str = Field(default="llama-3.1-8b-instant")
 
     # Embedding & Reranking
-    EMBEDDING_PROVIDER: Literal["local", "openrouter"] = "local"
+    EMBEDDING_PROVIDER: Literal["local", "openrouter", "database"] = "database" if os.getenv("RENDER") else "local"
     EMBEDDING_MODEL: str = Field(default="all-MiniLM-L6-v2")
     RERANK_MODEL: str = Field(default="cross-encoder/ms-marco-MiniLM-L-6-v2")
 

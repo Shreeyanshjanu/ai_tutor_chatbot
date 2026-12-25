@@ -20,7 +20,17 @@ def build_engine(database_url: str | None = None):
     url = database_url or cfg.DATABASE_URL
     is_sqlite = url.startswith("sqlite")
     connect_args = {"check_same_thread": False} if is_sqlite else {}
-    eng = create_engine(url, echo=cfg.DEBUG, pool_pre_ping=True, connect_args=connect_args)
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    options = {} if is_sqlite else {"pool_size": 3, "max_overflow": 2, "pool_recycle": 300}
+    eng = create_engine(url, echo=cfg.DEBUG, pool_pre_ping=True, connect_args=connect_args, **options)
+    if eng.dialect.name == "postgresql":
+        @event.listens_for(eng, "connect")
+        def _private_schema(connection, _record):
+            # Keep study records out of the public Supabase Data API schema.
+            with connection.cursor() as cursor:
+                cursor.execute("SET search_path TO orbit")
+            connection.commit()
     if is_sqlite:
         @event.listens_for(eng, "connect")
         def _set_sqlite_pragma(dbapi_connection, _connection_record):
@@ -54,6 +64,9 @@ def init_db(target_engine=None, session_factory=None) -> None:
     """Create tables, apply additive column migrations, and recover interrupted jobs."""
     eng = target_engine or engine
     factory = session_factory or SessionLocal
+    if eng.dialect.name == "postgresql":
+        with eng.begin() as connection:
+            connection.execute(text("CREATE SCHEMA IF NOT EXISTS orbit"))
     Base.metadata.create_all(bind=eng)
     with eng.begin() as connection:
         _ensure_column(connection, "documents", "embedding_provider", "embedding_provider VARCHAR DEFAULT 'local' NOT NULL")

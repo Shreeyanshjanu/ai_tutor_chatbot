@@ -11,6 +11,16 @@ def render_settings(workspace):
     active = workspace["provider"]
     heading("Settings", f"Configured provider: {active.title()}" if active else "Choose a provider to enable tutoring.")
     cfg = request("/settings")
+    if workspace.get("hosted"):
+        st.caption("The hosted workspace is managed through Render. Provider keys never appear here.")
+        with st.container(key="pane_hosted"):
+            st.subheader("Study service", anchor=False)
+            if active:
+                st.write("Model: " + cfg[active.upper() + "_MODEL"])
+            st.write("Document search: " + ("PostgreSQL full-text" if cfg["EMBEDDING_PROVIDER"] == "database"
+                                             else cfg["EMBEDDING_PROVIDER"]))
+            st.write(f"Upload limit: {workspace['max_mb']} MB")
+        return
     values = {}
 
     def select(field, title, options):

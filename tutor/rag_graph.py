@@ -11,8 +11,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from langchain_core.prompts import ChatPromptTemplate
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
-from qdrant_client.models import FieldCondition, Filter, MatchAny, Range
-from sqlalchemy import or_
+from sqlalchemy import func, literal_column, or_
 
 from tutor.config import get_settings
 from tutor.database import get_db
@@ -23,7 +22,6 @@ from tutor.llm import LLMConfigurationError, create_chat_model
 from tutor.models import Document, DocumentChunk, DocumentStatus
 from tutor.prompts import NORMAL_DOCUMENT_PROMPT, get_prompt_for_mode
 from tutor.topic_service import get_topic_service
-from tutor.vector_store import build_langchain_qdrant, collection_for_provider, vector_store
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +115,8 @@ def _lookup_courses(query: str, document: dict[str, Any]) -> list[dict[str, Any]
 
 def _search_vectors(query: str, provider: str, document_ids: list[str], top_k: int) -> list[dict[str, Any]]:
     """Run vector similarity search via LangChain QdrantVectorStore."""
+    from qdrant_client.models import FieldCondition, Filter, MatchAny
+    from tutor.vector_store import build_langchain_qdrant, collection_for_provider, vector_store
     if not document_ids:
         return []
     collection = collection_for_provider(provider)
@@ -147,6 +147,8 @@ def _search_vectors(query: str, provider: str, document_ids: list[str], top_k: i
 
 def _search_sequential(provider: str, document_ids: list[str], start_page: int = 1, pages_to_fetch: int = 2) -> list[dict[str, Any]]:
     """Fetch initial pages sequentially from Qdrant for step-by-step walkthrough requests."""
+    from qdrant_client.models import FieldCondition, Filter, MatchAny, Range
+    from tutor.vector_store import collection_for_provider, vector_store
     if not document_ids:
         return []
     collection = collection_for_provider(provider)
@@ -292,6 +294,31 @@ def _rewrite_query_node(state: TutorGraphState) -> dict[str, Any]:
         return {"rewritten_query": query}
 
 
+def _database_passages(query, document_ids, top_k, sequential):
+    """Rank persisted passages without loading a transformer into a small web worker."""
+    with get_db() as db:
+        rows = db.query(DocumentChunk, Document.name).join(Document).filter(
+            DocumentChunk.document_id.in_(document_ids)
+        )
+        if sequential:
+            rows = rows.filter(DocumentChunk.page_number <= 2)
+        elif db.get_bind().dialect.name == "postgresql":
+            lang = literal_column("'english'::regconfig")
+            vector = func.to_tsvector(lang, DocumentChunk.content)
+            terms = list(dict.fromkeys(re.findall(r"\w+", query)))[:40]
+            search = func.websearch_to_tsquery(lang, " OR ".join(terms))
+            rows = rows.order_by(func.ts_rank_cd(vector, search).desc())
+        else:
+            words = list(dict.fromkeys(re.findall(r"\w+", query.lower())))[:16]
+            if words:
+                rows = rows.order_by(sum(func.sign(func.instr(func.lower(DocumentChunk.content), w))
+                                         for w in words).desc())
+        hits = rows.order_by(DocumentChunk.chunk_index, DocumentChunk.id).limit(100 if sequential else top_k)
+        return [{"id": chunk.id, "doc_id": chunk.document_id, "doc_name": name,
+                 "page": chunk.page_number, "content": chunk.content, "score": 1.0}
+                for chunk, name in hits]
+
+
 def _retrieve_context_node(state: TutorGraphState) -> dict[str, Any]:
     """Retrieve relevant chunks via sequential scroll, exact course lookup, or Qdrant vector search."""
     cfg = get_settings()
@@ -311,7 +338,9 @@ def _retrieve_context_node(state: TutorGraphState) -> dict[str, Any]:
 
     ranked_groups: list[list[dict[str, Any]]] = []
     for provider, doc_ids in groups.items():
-        if use_sequential:
+        if provider == "database":
+            ranked_groups.append(_database_passages(rewritten_query, doc_ids, cfg.VECTOR_SEARCH_TOP_K, use_sequential))
+        elif use_sequential:
             ranked_groups.append(_search_sequential(provider, doc_ids))
         else:
             ranked_groups.append(
